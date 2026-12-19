@@ -1,6 +1,6 @@
 # Executive Function Test Website
 
-A static, browser-based prototype for executive function testing. It currently includes the Stop-Go Non-Numeric, Non-Numeric Stroop and Numeric Stroop tests described in `instructions/initial-instructions.md`.
+A static, browser-based prototype for executive function testing. It currently includes the Stop-Go Non-Numeric, Stop-Go Numeric, Non-Numeric Stroop and Numeric Stroop tests described in `instructions/initial-instructions.md`.
 
 ## GitHub Pages deployment
 
@@ -27,11 +27,11 @@ Open `index.html` directly in a browser, or serve the repository from a local st
 python -m http.server 8000
 ```
 
-Then visit `http://localhost:8000/`. With no query parameters, the default run is `SGNN:15`, `NMST:10`, then `NNST:10`. To run one test, select its four-letter code and optionally set its question count:
+Then visit `http://localhost:8000/`. With no query parameters, the default run is `SGNN:15`, `SGNM:15`, `NMST:10`, then `NNST:10`. To run one test, select its four-letter code and optionally set its question count:
 
 `http://localhost:8000/?test=SGNN&n=15`
 
-The `n` value for SGNN is limited to 4–100. For backwards compatibility, `?n=10` still runs SGNN with 10 questions. When an individual test is selected without a count, SGNN runs 15 questions, while NNST and NMST run 10 each.
+The `n` value for SGNN is limited to 4–100 and SGNM to 3–100. For backwards compatibility, `?n=10` still runs SGNN with 10 questions. When an individual test is selected without a count, SGNN and SGNM run 15 questions, while NNST and NMST run 10 each.
 
 ### Test codes and chaining
 
@@ -39,7 +39,7 @@ The `tests` query parameter specifies an ordered sequence with an individual que
 
 `http://localhost:8000/?tests=SGNN:15,SGNN:10`
 
-Each test in a sequence displays its own instructions and countdown. After all tests, the page shows summaries and combined CSV results with test code and position columns. Question counts must be between 1 and 100, except SGNN which requires 4–100 and NNST/NMST which require even counts from 2–100. Invalid, unknown, or not-yet-implemented tests are reported before the run starts.
+Each test in a sequence displays its own instructions and countdown. After all tests, the page shows summaries and combined CSV results with test code and position columns. Question counts must be between 1 and 100, except SGNN which requires 4–100, SGNM which requires 3–100, and NNST/NMST which require even counts from 2–100. Invalid, unknown, or not-yet-implemented tests are reported before the run starts.
 
 These four-letter codes are reserved:
 
@@ -56,7 +56,7 @@ These four-letter codes are reserved:
 | `NNPL` | Non-Numeric Planning |
 | `NMPL` | Numeric Planning |
 
-SGNN, NNST and NMST are implemented. The example `?tests=SGNN:15,NNST:10,NMST:10` runs them in sequence.
+SGNN, SGNM, NNST and NMST are implemented. The example `?tests=SGNN:15,SGNM:15,NMST:10,NNST:10` runs them in sequence.
 
 ## Stop-go non-numeric test
 
@@ -69,6 +69,15 @@ SGNN, NNST and NMST are implemented. The example `?tests=SGNN:15,NNST:10,NMST:10
 - The test randomises the stimuli and keeps the monkey count between the instruction limits.
 
 After the final trial, the page shows a summary and trial table, displays the CSV data, and provides a download button.
+
+## Stop-go numeric test
+
+- Open `?test=SGNM` for the default 15-trial test.
+- Each trial displays a one-step addition, subtraction, multiplication or exact division equation using integers; division uses the `÷` sign.
+- Press Enter quickly when the equation is correct; do not press a key when it is incorrect.
+- Equations appear in random order. The default run has 2–7 incorrect equations; custom counts (3–100) also include at least two and at most seven incorrect equations, with at least one correct equation.
+- A trial advances immediately after Enter or times out after 3 seconds. A timeout counts as no response.
+- Results record the equation, response, accuracy and reaction time.
 
 ## Non-numeric Stroop test
 

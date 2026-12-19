@@ -91,6 +91,12 @@ button:focus-visible {
   user-select: none;
 }
 
+.calculation {
+  font-size: clamp(28px, 8vw, 72px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
 .stroop-prompt {
   margin: 0 0 24px;
   font-size: 24px;

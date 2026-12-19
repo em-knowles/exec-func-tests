@@ -18,14 +18,15 @@ const INTER_TRIAL_INTERVAL_MS = 1000;
 const DEFAULT_QUESTION_COUNT = 20;
 const DEFAULT_QUESTION_COUNTS = {
   SGNN: 15,
+  SGNM: 15,
   NNST: 10,
   NMST: 10
 };
-const DEFAULT_TEST_CODES = ["SGNN", "NMST", "NNST"];
+const DEFAULT_TEST_CODES = ["SGNN", "SGNM", "NMST", "NNST"];
 const MAX_QUESTION_COUNT = 100;
 const TEST_CATALOG = [
   { code: "SGNN", title: "Stop-Go Non-Numeric Test", implemented: true },
-  { code: "SGNM", title: "Stop-Go Numeric Test", implemented: false },
+  { code: "SGNM", title: "Stop-Go Numeric Test", implemented: true },
   { code: "NNST", title: "Non-Numeric Stroop Test", implemented: true },
   { code: "NMST", title: "Numeric Stroop Test", implemented: true },
   { code: "NNBK", title: "Non-Numeric 2-Back Test", implemented: false },
@@ -43,7 +44,7 @@ function parseQuestionCount(value, testCode) {
 
   const questionCount = Number(value);
   const balancedTests = ["NNST", "NMST"];
-  const minimum = testCode === "SGNN" ? 4 : balancedTests.includes(testCode) ? 2 : 1;
+  const minimum = testCode === "SGNN" ? 4 : testCode === "SGNM" ? 3 : balancedTests.includes(testCode) ? 2 : 1;
   if (questionCount < minimum || questionCount > MAX_QUESTION_COUNT) {
     throw new Error(`${testCode} question count must be between ${minimum} and ${MAX_QUESTION_COUNT}.`);
   }
@@ -145,6 +146,66 @@ function createRandomSequence(questionCount) {
   });
 
   return shuffle(result);
+}
+
+function randomInteger(minimum, maximum) {
+  return minimum + Math.floor(Math.random() * (maximum - minimum + 1));
+}
+
+function createNumericCalculation(isCorrect) {
+  const operation = ["+", "-", "x", "÷"][randomInteger(0, 3)];
+  let left;
+  let right;
+  let correctAnswer;
+
+  if (operation === "+") {
+    left = randomInteger(1, 20);
+    right = randomInteger(1, 20);
+    correctAnswer = left + right;
+  } else if (operation === "-") {
+    left = randomInteger(2, 20);
+    right = randomInteger(1, left - 1);
+    correctAnswer = left - right;
+  } else if (operation === "x") {
+    left = randomInteger(2, 12);
+    right = randomInteger(2, 12);
+    correctAnswer = left * right;
+  } else {
+    right = randomInteger(2, 12);
+    correctAnswer = randomInteger(2, 12);
+    left = right * correctAnswer;
+  }
+
+  const incorrectAnswers = [-3, -2, -1, 1, 2, 3]
+    .map((offset) => correctAnswer + offset)
+    .filter((answer) => answer > 0);
+  const displayedAnswer = isCorrect
+    ? correctAnswer
+    : incorrectAnswers[randomInteger(0, incorrectAnswers.length - 1)];
+
+  return {
+    equation: `${left} ${operation} ${right} = ${displayedAnswer}`,
+    shouldRespond: isCorrect
+  };
+}
+
+function createStopGoNumericTrials(questionCount) {
+  const maxIncorrectCount = Math.min(7, questionCount - 1);
+  const incorrectCount = randomInteger(2, maxIncorrectCount);
+  const shouldRespondValues = shuffle([
+    ...Array(incorrectCount).fill(false),
+    ...Array(questionCount - incorrectCount).fill(true)
+  ]);
+  const usedEquations = new Set();
+
+  return shouldRespondValues.map((shouldRespond) => {
+    let trial = createNumericCalculation(shouldRespond);
+    while (usedEquations.has(trial.equation)) {
+      trial = createNumericCalculation(shouldRespond);
+    }
+    usedEquations.add(trial.equation);
+    return trial;
+  });
 }
 
 function createNumericStroopTrials(questionCount) {
@@ -395,6 +456,111 @@ class StopGoNonNumericTest extends BaseEftTest {
   }
 }
 
+class StopGoNumericTest extends BaseEftTest {
+  constructor(app, testConfig, testIndex, totalTests) {
+    super(app, testConfig, testIndex, totalTests);
+    this.trialIndex = 0;
+    this.trials = createStopGoNumericTrials(this.questionCount);
+    this.keyListener = null;
+  }
+
+  showInstructions() {
+    this.showInstructionScreen(`
+      Press <span class="key">Enter</span> as quickly as possible when a calculation is
+      correct. Do not press any key when a calculation is incorrect. Each calculation
+      changes immediately after Enter or times out after 3 seconds.
+    `);
+  }
+
+  beginTrials() {
+    this.trialIndex = 0;
+    this.results = [];
+    this.showNextTrial();
+  }
+
+  showNextTrial() {
+    if (this.trialIndex >= this.trials.length) {
+      this.showResults();
+      return;
+    }
+
+    const trial = this.trials[this.trialIndex];
+    this.app.innerHTML = `
+      <section class="panel" aria-label="Trial ${this.trialIndex + 1}">
+        <div class="calculation">${trial.equation}</div>
+      </section>
+    `;
+
+    this.currentTrial = {
+      ...trial,
+      shownAt: performance.now(),
+      finished: false
+    };
+
+    this.keyListener = (event) => {
+      if (event.key !== "Enter" || this.currentTrial.finished) return;
+      event.preventDefault();
+      this.finishTrial(true, performance.now());
+    };
+    document.addEventListener("keydown", this.keyListener);
+
+    this.timeout = window.setTimeout(() => {
+      if (!this.currentTrial.finished) {
+        this.finishTrial(false, performance.now());
+      }
+    }, TEST_TIMEOUT_MS);
+  }
+
+  finishTrial(responded, respondedAt) {
+    if (!this.currentTrial || this.currentTrial.finished) return;
+    this.currentTrial.finished = true;
+    document.removeEventListener("keydown", this.keyListener);
+    window.clearTimeout(this.timeout);
+
+    const reactionTime = responded ? Math.round(respondedAt - this.currentTrial.shownAt) : null;
+    const shouldRespond = this.currentTrial.shouldRespond;
+    const correct = responded ? shouldRespond : !shouldRespond;
+
+    this.results.push({
+      trial: this.trialIndex + 1,
+      stimulus: this.currentTrial.equation,
+      response: responded ? "enter" : "none",
+      shouldRespond: shouldRespond ? "yes" : "no",
+      correct: correct ? "yes" : "no",
+      reactionTimeMs: reactionTime,
+      outcome: !responded && !shouldRespond
+        ? "correct_no_go"
+        : responded && shouldRespond
+          ? "correct_go"
+          : responded
+            ? "false_go"
+            : "miss"
+    });
+
+    this.trialIndex += 1;
+    this.showNextTrial();
+  }
+
+  showResults() {
+    const correctCount = this.results.filter((row) => row.correct === "yes").length;
+    const responseTimes = this.results
+      .filter((row) => row.reactionTimeMs !== null)
+      .map((row) => row.reactionTimeMs);
+    const averageReactionTimeMs = responseTimes.length
+      ? Math.round(responseTimes.reduce((sum, value) => sum + value, 0) / responseTimes.length)
+      : null;
+
+    this.finish({
+      rows: this.results,
+      summary: {
+        correctCount,
+        trialCount: this.results.length,
+        averageReactionTimeMs
+      }
+    });
+  }
+}
+
 class NumericStroopTest extends BaseEftTest {
   constructor(app, testConfig, testIndex, totalTests) {
     super(app, testConfig, testIndex, totalTests);
@@ -585,6 +751,7 @@ class NonNumericStroopTest extends BaseEftTest {
 
 const TEST_IMPLEMENTATIONS = {
   SGNN: StopGoNonNumericTest,
+  SGNM: StopGoNumericTest,
   NNST: NonNumericStroopTest,
   NMST: NumericStroopTest
 };
