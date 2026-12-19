@@ -9,6 +9,7 @@ The published site is intended to be available at:
 `https://em-knowles.github.io/exec-func-tests/`
 
 The `Deploy GitHub Pages` workflow publishes `index.html`, `app.js` and `styles.css` whenever changes are pushed to `main`. It can also be started manually from the repository's **Actions** tab.
+The artifact name includes the workflow run ID and attempt number so rerunning a job cannot leave multiple identically named Pages artifacts.
 
 One-time repository setup is required before the first deployment:
 
