@@ -11,14 +11,15 @@ const TEST_TIMEOUT_MS = 3000;
 const INTER_TRIAL_INTERVAL_MS = 1000;
 const DEFAULT_QUESTION_COUNT = 20;
 const DEFAULT_QUESTION_COUNTS = {
-  SGNN: 15
+  SGNN: 15,
+  NMST: 10
 };
 const MAX_QUESTION_COUNT = 100;
 const TEST_CATALOG = [
   { code: "SGNN", title: "Stop-Go Non-Numeric Test", implemented: true },
   { code: "SGNM", title: "Stop-Go Numeric Test", implemented: false },
   { code: "NNST", title: "Non-Numeric Stroop Test", implemented: false },
-  { code: "NMST", title: "Numeric Stroop Test", implemented: false },
+  { code: "NMST", title: "Numeric Stroop Test", implemented: true },
   { code: "NNBK", title: "Non-Numeric 2-Back Test", implemented: false },
   { code: "NMBK", title: "Numeric 2-Back Test", implemented: false },
   { code: "NNSW", title: "Non-Numeric Switching Test", implemented: false },
@@ -33,9 +34,12 @@ function parseQuestionCount(value, testCode) {
   }
 
   const questionCount = Number(value);
-  const minimum = testCode === "SGNN" ? 4 : 1;
+  const minimum = testCode === "SGNN" ? 4 : testCode === "NMST" ? 2 : 1;
   if (questionCount < minimum || questionCount > MAX_QUESTION_COUNT) {
     throw new Error(`${testCode} question count must be between ${minimum} and ${MAX_QUESTION_COUNT}.`);
+  }
+  if (testCode === "NMST" && questionCount % 2 !== 0) {
+    throw new Error("NMST question count must be even so both task conditions are balanced.");
   }
 
   return questionCount;
@@ -129,6 +133,39 @@ function createRandomSequence(questionCount) {
   return shuffle(result);
 }
 
+function createNumericStroopTrials(questionCount) {
+  const conditions = shuffle([
+    ...Array(questionCount / 2).fill("numerically_largest"),
+    ...Array(questionCount / 2).fill("physically_largest")
+  ]);
+  const fontSizeScale = Math.min(1, window.innerWidth / 480);
+  const fontSizes = [28, 56, 84].map((size) => Math.round(size * fontSizeScale));
+  const rankPermutations = [
+    [1, 2, 0],
+    [2, 0, 1]
+  ];
+
+  return conditions.map((condition) => {
+    const values = shuffle(Array.from({ length: 99 }, (_, index) => index + 1))
+      .slice(0, 3)
+      .sort((left, right) => left - right);
+    const fontRanks = rankPermutations[Math.floor(Math.random() * rankPermutations.length)];
+    const choices = shuffle(values.map((value, index) => ({
+      value,
+      fontSize: fontSizes[fontRanks[index]]
+    })));
+    const correctChoice = condition === "numerically_largest"
+      ? choices.reduce((largest, choice) => choice.value > largest.value ? choice : largest)
+      : choices.reduce((largest, choice) => choice.fontSize > largest.fontSize ? choice : largest);
+
+    return {
+      condition,
+      choices,
+      correctAnswer: correctChoice.value
+    };
+  });
+}
+
 function escapeCsv(value) {
   const text = String(value ?? "");
   return `"${text.replace(/"/g, '""')}"`;
@@ -153,6 +190,31 @@ class BaseEftTest {
     throw new Error("Subclasses must implement showInstructions()");
   }
 
+  showInstructionScreen(instructions) {
+    this.app.innerHTML = `
+      <section class="panel">
+        <div class="progress">Test ${this.testIndex} of ${this.totalTests}</div>
+        <h1>Instructions</h1>
+        <p class="instructions">${instructions}</p>
+        <button id="start-button" type="button">I understand — start</button>
+        <p>Or press Enter to continue</p>
+      </section>
+    `;
+
+    const begin = () => {
+      document.removeEventListener("keydown", this.instructionEnterListener);
+      this.beginCountdown();
+    };
+    document.getElementById("start-button").addEventListener("click", begin);
+    this.instructionEnterListener = (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        begin();
+      }
+    };
+    document.addEventListener("keydown", this.instructionEnterListener);
+  }
+
   beginCountdown() {
     let remaining = 3;
     this.app.innerHTML = `
@@ -161,6 +223,7 @@ class BaseEftTest {
         <div class="countdown" id="countdown">${remaining}</div>
       </section>
     `;
+    window.scrollTo(0, 0);
 
     const timer = window.setInterval(() => {
       remaining -= 1;
@@ -193,37 +256,11 @@ class StopGoNonNumericTest extends BaseEftTest {
   }
 
   showInstructions() {
-    this.app.innerHTML = `
-      <section class="panel">
-        <div class="progress">Test ${this.testIndex} of ${this.totalTests} · ${this.testConfig.code}</div>
-        <h1>${this.testConfig.title}</h1>
-        <p class="instructions">
-          Press <span class="key">Enter</span> as quickly as possible when you see a cat,
-          dog or mouse. Do not press any key when you see a monkey.
-          Each image changes immediately after a response or after 3 seconds.
-        </p>
-        <button id="start-button" type="button">I understand — start</button>
-        <p>Or press Enter to continue</p>
-      </section>
-    `;
-
-    document.getElementById("start-button").addEventListener("click", () => {
-      if (this.instructionEnterListener) {
-        document.removeEventListener("keydown", this.instructionEnterListener);
-      }
-      this.beginCountdown();
-    });
-    this.waitForInstructionEnter();
-  }
-
-  waitForInstructionEnter() {
-    this.instructionEnterListener = (event) => {
-      if (event.key === "Enter") {
-        document.removeEventListener("keydown", this.instructionEnterListener);
-        this.beginCountdown();
-      }
-    };
-    document.addEventListener("keydown", this.instructionEnterListener);
+    this.showInstructionScreen(`
+      Press <span class="key">Enter</span> as quickly as possible when you see a cat,
+      dog or mouse. Do not press any key when you see a monkey.
+      Each image changes immediately after a response or after 3 seconds.
+    `);
   }
 
   beginTrials() {
@@ -240,9 +277,7 @@ class StopGoNonNumericTest extends BaseEftTest {
 
     const animal = this.trials[this.trialIndex];
     this.app.innerHTML = `
-      <section class="panel" aria-label="${this.testConfig.code} trial ${this.trialIndex + 1}">
-        <div class="progress">Test ${this.testIndex} of ${this.totalTests} · ${this.testConfig.code}
-          — Trial ${this.trialIndex + 1} of ${this.questionCount}</div>
+      <section class="panel" aria-label="Trial ${this.trialIndex + 1}">
         <div class="animal" role="img" aria-label="${animal.name}">${animal.symbol}</div>
       </section>
     `;
@@ -322,8 +357,102 @@ class StopGoNonNumericTest extends BaseEftTest {
   }
 }
 
+class NumericStroopTest extends BaseEftTest {
+  constructor(app, testConfig, testIndex, totalTests) {
+    super(app, testConfig, testIndex, totalTests);
+    this.trialIndex = 0;
+    this.trials = createNumericStroopTrials(this.questionCount);
+  }
+
+  showInstructions() {
+    this.showInstructionScreen(`
+      Each trial shows three different numbers. For some trials, select the number with
+      the greatest numerical value. For the other trials, select the number displayed
+      in the largest font. The two question types are mixed evenly.
+    `);
+  }
+
+  beginTrials() {
+    this.trialIndex = 0;
+    this.results = [];
+    this.showNextTrial();
+  }
+
+  showNextTrial() {
+    if (this.trialIndex >= this.trials.length) {
+      this.showResults();
+      return;
+    }
+
+    const trial = this.trials[this.trialIndex];
+    const prompt = trial.condition === "numerically_largest"
+      ? "Select the numerically largest number"
+      : "Select the number shown in the largest font";
+
+    this.app.innerHTML = `
+      <section class="panel" aria-label="Trial ${this.trialIndex + 1}">
+        <p class="stroop-prompt">${prompt}</p>
+        <div class="numeric-choices">
+          ${trial.choices.map((choice) => `
+            <button class="numeric-choice" type="button" aria-label="Select ${choice.value}"
+              style="--number-size: ${choice.fontSize}px">${choice.value}</button>
+          `).join("")}
+        </div>
+      </section>
+    `;
+
+    this.currentTrial = {
+      ...trial,
+      shownAt: performance.now(),
+      finished: false
+    };
+
+    this.app.querySelectorAll(".numeric-choice").forEach((button, index) => {
+      button.addEventListener("click", () => {
+        this.finishTrial(trial.choices[index].value, performance.now());
+      });
+    });
+  }
+
+  finishTrial(response, respondedAt) {
+    if (!this.currentTrial || this.currentTrial.finished) return;
+    this.currentTrial.finished = true;
+    const correct = response === this.currentTrial.correctAnswer;
+
+    this.results.push({
+      trial: this.trialIndex + 1,
+      stimulus: this.currentTrial.condition,
+      response: String(response),
+      shouldRespond: "",
+      correct: correct ? "yes" : "no",
+      reactionTimeMs: Math.round(respondedAt - this.currentTrial.shownAt),
+      outcome: correct ? "correct" : "incorrect"
+    });
+
+    this.trialIndex += 1;
+    this.showNextTrial();
+  }
+
+  showResults() {
+    const correctCount = this.results.filter((row) => row.correct === "yes").length;
+    const averageReactionTimeMs = this.results.length
+      ? Math.round(this.results.reduce((sum, row) => sum + row.reactionTimeMs, 0) / this.results.length)
+      : null;
+
+    this.finish({
+      rows: this.results,
+      summary: {
+        correctCount,
+        trialCount: this.results.length,
+        averageReactionTimeMs
+      }
+    });
+  }
+}
+
 const TEST_IMPLEMENTATIONS = {
-  SGNN: StopGoNonNumericTest
+  SGNN: StopGoNonNumericTest,
+  NMST: NumericStroopTest
 };
 
 class EftTestRunner {

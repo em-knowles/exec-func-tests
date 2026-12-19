@@ -30,7 +30,7 @@ Then visit `http://localhost:8000/`. Select a test with its four-letter code and
 
 `http://localhost:8000/?test=SGNN&n=15`
 
-The `n` value for SGNN is limited to 4–100. For backwards compatibility, `?n=10` still runs SGNN with 10 questions. With no question count provided, SGNN runs 15 questions.
+The `n` value for SGNN is limited to 4–100. For backwards compatibility, `?n=10` still runs SGNN with 10 questions. With no question count provided, SGNN runs 15 questions and NMST runs 10.
 
 ### Test codes and chaining
 
@@ -38,7 +38,7 @@ The `tests` query parameter specifies an ordered sequence with an individual que
 
 `http://localhost:8000/?tests=SGNN:15,SGNN:10`
 
-Each test in a sequence displays its own instructions and countdown. After all tests, the page shows summaries and combined CSV results with test code and position columns. Question counts must be between 1 and 100, except SGNN which requires 4–100. Invalid, unknown, or not-yet-implemented tests are reported before the run starts.
+Each test in a sequence displays its own instructions and countdown. After all tests, the page shows summaries and combined CSV results with test code and position columns. Question counts must be between 1 and 100, except SGNN which requires 4–100 and NMST which requires an even count from 2–100. Invalid, unknown, or not-yet-implemented tests are reported before the run starts.
 
 These four-letter codes are reserved:
 
@@ -55,7 +55,7 @@ These four-letter codes are reserved:
 | `NNPL` | Non-Numeric Planning |
 | `NMPL` | Numeric Planning |
 
-Only SGNN is implemented currently. For example, `?tests=SGNN:15,NMST:10` is the format for a future combined run; it will report NMST as unavailable until that test is implemented.
+SGNN and NMST are implemented. The example `?tests=SGNN:15,NMST:10` runs them in sequence.
 
 ## Stop-go non-numeric test
 
@@ -68,6 +68,18 @@ Only SGNN is implemented currently. For example, `?tests=SGNN:15,NMST:10` is the
 - The test randomises the stimuli and keeps the monkey count between the instruction limits.
 
 After the final trial, the page shows a summary and trial table, displays the CSV data, and provides a download button.
+
+## Numeric Stroop test
+
+- Open `?test=NMST` for the default 10-trial test; use `?test=NMST&n=20` for 20 balanced trials.
+- The default run is 10 trials: five ask for the numerically largest number and five ask for the number shown in the largest font, in random order.
+- Each trial displays three unique integers from 1 to 99 as three selectable buttons.
+- Font sizes use 28px, 56px and 84px tiers on wider screens; all tiers scale together on narrow screens. Their rank order is fully discordant with the numerical rank order.
+- A trial remains visible until a number is selected. The next trial appears immediately after selection.
+- Results identify each stimulus as `physically_largest` or `numerically_largest` and record the selected answer, accuracy and reaction time. Correct answers are used for scoring but are not shown in the results table or CSV. Displayed numbers and font sizes are not included in the stimulus field.
+- Custom NMST question counts must be even and between 2 and 100, so the two conditions remain balanced.
+
+Instruction screens may show generic test/run progress, without the test name or acronym. Active trial screens do not show test or trial progress. Test names and codes remain visible on the results page and in the CSV.
 
 ## Test results
 

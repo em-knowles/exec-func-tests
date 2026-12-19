@@ -18,7 +18,7 @@ body {
 
 #app {
   width: min(720px, calc(100vw - 32px));
-  min-height: 520px;
+  min-height: min(520px, calc(100vh - 16px));
   display: grid;
   place-items: center;
   padding: 32px;
@@ -89,6 +89,33 @@ button:focus-visible {
   font-size: clamp(160px, 35vw, 260px);
   line-height: 1;
   user-select: none;
+}
+
+.stroop-prompt {
+  margin: 0 0 24px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.numeric-choices {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.numeric-choice {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 180px;
+  height: 150px;
+  padding: 8px;
+  font-size: var(--number-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .results-wrap {
