@@ -26,11 +26,36 @@ Open `index.html` directly in a browser, or serve the repository from a local st
 python -m http.server 8000
 ```
 
-Then visit `http://localhost:8000/`. You can change the number of trials with a query parameter, for example:
+Then visit `http://localhost:8000/`. Select a test with its four-letter code and set its question count:
 
-`http://localhost:8000/?n=20`
+`http://localhost:8000/?test=SGNN&n=15`
 
-The `n` value is limited to 4–100. The default is 20.
+The `n` value for SGNN is limited to 4–100. For backwards compatibility, `?n=10` still runs SGNN with 10 questions. With no question count provided, SGNN runs 15 questions.
+
+### Test codes and chaining
+
+The `tests` query parameter specifies an ordered sequence with an individual question count for each test:
+
+`http://localhost:8000/?tests=SGNN:15,SGNN:10`
+
+Each test in a sequence displays its own instructions and countdown. After all tests, the page shows summaries and combined CSV results with test code and position columns. Question counts must be between 1 and 100, except SGNN which requires 4–100. Invalid, unknown, or not-yet-implemented tests are reported before the run starts.
+
+These four-letter codes are reserved:
+
+| Code | Test |
+| --- | --- |
+| `SGNN` | Stop-Go Non-Numeric |
+| `SGNM` | Stop-Go Numeric |
+| `NNST` | Non-Numeric Stroop |
+| `NMST` | Numeric Stroop |
+| `NNBK` | Non-Numeric 2-Back |
+| `NMBK` | Numeric 2-Back |
+| `NNSW` | Non-Numeric Switching |
+| `ASST` | Arithmetic Strategy Selection |
+| `NNPL` | Non-Numeric Planning |
+| `NMPL` | Numeric Planning |
+
+Only SGNN is implemented currently. For example, `?tests=SGNN:15,NMST:10` is the format for a future combined run; it will report NMST as unavailable until that test is implemented.
 
 ## Stop-go non-numeric test
 
@@ -60,8 +85,10 @@ Results are intentionally not stored outside the current browser page in this in
 
 ## Architecture for future tests
 
-- `BaseEftTest` in `app.js` owns the shared test lifecycle: instructions, countdown, trial progression, and results.
-- Specific tests should subclass `BaseEftTest` and implement `showInstructions()`, trial presentation and `showResults()`.
-- The stop-go implementation is `StopGoNonNumericTest`.
+- `parseTestSequence()` in `app.js` validates the URL query parameters, test codes and per-test question counts.
+- `TEST_CATALOG` reserves a unique four-letter code and title for every planned test; update `implemented` when a test implementation is registered.
+- `EftTestRunner` runs configured test implementations in order, starts each test, and gathers per-test results for one combined results page and CSV.
+- Specific tests should subclass `BaseEftTest`, implement the test-specific instruction/trial flow, and call `finish({ rows, summary })` when done. Rows must include the shared result fields used in the combined CSV; summaries provide `correctCount`, `trialCount` and `averageReactionTimeMs`.
+- `TEST_IMPLEMENTATIONS` maps implemented test codes to their classes. Add the class there and mark its catalog entry implemented to enable it in queries and chains.
+- The Stop-Go implementation is `StopGoNonNumericTest`.
 - Keep timing in `performance.now()` so response and timeout timings use a monotonic browser clock.
-- Use query parameters for test-specific trial configuration, with validation inside `getQuestionCount()` or a future shared configuration helper.

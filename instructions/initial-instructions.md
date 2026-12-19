@@ -1,7 +1,7 @@
 # Summary
 Create a website that can run executive function tests and record the results for later data analysis.
 Executive function tests will be defined with parameters to modify conditions within a test. A description of various executive function tests will follow this summary.
-The website will be html with javascript to execute the tests and record the results. The website will be hosted at https://em-knowles.github.io/exec-func-tests/ using GitHub Pages. A GitHub Actions workflow will deploy the static site files whenever the main branch is updated. The repository's Pages source must be set to GitHub Actions under Settings > Pages.
+The website will be html with javascript to execute the tests and record the results. The website will be hosted at https://em-knowles.github.io/exec-func-tests/ using GitHub Pages. A GitHub Actions workflow will deploy the static site files whenever the main branch is updated. The repository's Pages source must be set to GitHub Actions under Settings > Pages. Query string parameters select a test by a unique four-letter code and specify its question count. A sequence of tests can be specified in order, with a separate count for each test.
 The current repo will be used.
 Please as you are working add documentation that will allow future agents to build on this work with minimal human guidance. 
 
@@ -11,7 +11,7 @@ EFTs present information on the screen and simultaneously start a timer. Some te
 Because some tests are passed when the user does not respond, time outs are also an important part of the testing framework.
 We will want to store information about parsing time (time from the question appearing to the first key stroke), and if more than one key stroke is required we will want to know the total time to answer fromt the question appearing to the final key stroke. 
 
-Each test should begin with an instruction screen, the user will need to press return if they understand and then there will be a countdown to the first question, and the test will consist of n questions where n is a query search parameter to be provided. 
+Each test should begin with an instruction screen, the user will need to press return if they understand and then there will be a countdown to the first question. The test will consist of n questions where n is specified in the query string. When a sequence is configured, each test runs in order, with its own instruction screen and countdown. The test runner collects each test's results and displays a combined results page and CSV after the final test.
 
 
 ### Storing the results of a test
@@ -25,6 +25,28 @@ For now, the output of the test should be returned as a results page which inclu
 
 
 ## A list of the various types of EFT
+
+### Four-letter test codes
+Every test type has a unique, reserved, four-letter code used in query strings:
+
+| Code | Test |
+| --- | --- |
+| `SGNN` | Stop-Go Non-Numeric Test |
+| `SGNM` | Stop-Go Numeric Test |
+| `NNST` | Non-Numeric Stroop Test |
+| `NMST` | Numeric Stroop Test |
+| `NNBK` | Non-Numeric 2-Back Test for Working Memory |
+| `NMBK` | Numeric 2-Back Test for Working Memory |
+| `NNSW` | Non-Numeric Switching Test |
+| `ASST` | Arithmetic Strategy Selection Test for Cognitive Flexibility |
+| `NNPL` | Non-Numeric Planning Test |
+| `NMPL` | Numeric Planning Test |
+
+Codes must remain unique. A single test uses `?test=SGNN&n=15`. A test sequence uses `?tests=SGNN:15,NMST:10`, where each comma-separated entry is a code followed by a colon and that test's question count. The previous `?n=10` form remains an alias for `?test=SGNN&n=10`. When no question count is provided for SGNN, run 15 questions. Question counts must be whole numbers from 1 to 100, except SGNN which requires at least 4. Reject unknown codes, invalid counts, and any sequence containing a test that is not implemented; do not silently substitute a different test.
+
+The shared test runner must run sequence entries in the requested order. Each test presents its own instructions and countdown. After all tests finish, show a combined results page and export one CSV that includes the test code and test position for every trial.
+
+The test architecture separates orchestration from test behavior: `EftTestRunner` handles the ordered sequence and combined results; `BaseEftTest` provides the shared lifecycle and completion callback; `TEST_CATALOG` reserves codes and names; `TEST_IMPLEMENTATIONS` maps implemented codes to concrete subclasses. To add a test, implement a `BaseEftTest` subclass, register it in `TEST_IMPLEMENTATIONS`, and mark its catalog entry implemented. Each implementation must finish with trial rows and a common summary (`correctCount`, `trialCount`, and `averageReactionTimeMs`); rows should use the shared CSV fields where applicable.
 ### Stop-Go Non-Numeric Test
 A stop-go non numeric test will show a selection of images, for example cat, dog, mouse, monkey, without displaying the animal's name under each image. The participant will be asked to press enter/return key as quickly as possible if the animal is not a monkey but should press nothing if they see a monkey. There will need to be a timer from the moment the image appears to the moment a key is pressed, the images should appear at random and there should be n images in the test. The image will change immediately if a key is pressed and will time out for a non key press after 3 seconds. The screen will be blank for 1 second between trials so that consecutive identical images are distinguishable. There should be at least max(n/10+1,1) but not more than n/2 monkey images within the n images.
 

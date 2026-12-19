@@ -9,12 +9,92 @@ const ANIMALS = [
 
 const TEST_TIMEOUT_MS = 3000;
 const INTER_TRIAL_INTERVAL_MS = 1000;
+const DEFAULT_QUESTION_COUNT = 20;
+const DEFAULT_QUESTION_COUNTS = {
+  SGNN: 15
+};
+const MAX_QUESTION_COUNT = 100;
+const TEST_CATALOG = [
+  { code: "SGNN", title: "Stop-Go Non-Numeric Test", implemented: true },
+  { code: "SGNM", title: "Stop-Go Numeric Test", implemented: false },
+  { code: "NNST", title: "Non-Numeric Stroop Test", implemented: false },
+  { code: "NMST", title: "Numeric Stroop Test", implemented: false },
+  { code: "NNBK", title: "Non-Numeric 2-Back Test", implemented: false },
+  { code: "NMBK", title: "Numeric 2-Back Test", implemented: false },
+  { code: "NNSW", title: "Non-Numeric Switching Test", implemented: false },
+  { code: "ASST", title: "Arithmetic Strategy Selection Test", implemented: false },
+  { code: "NNPL", title: "Non-Numeric Planning Test", implemented: false },
+  { code: "NMPL", title: "Numeric Planning Test", implemented: false }
+];
 
-function getQuestionCount() {
-  const params = new URLSearchParams(window.location.search);
-  const requested = Number.parseInt(params.get("n") || "20", 10);
-  if (!Number.isFinite(requested)) return 20;
-  return Math.min(100, Math.max(4, requested));
+function parseQuestionCount(value, testCode) {
+  if (!/^\d+$/.test(value)) {
+    throw new Error(`Question count for ${testCode} must be a whole number.`);
+  }
+
+  const questionCount = Number(value);
+  const minimum = testCode === "SGNN" ? 4 : 1;
+  if (questionCount < minimum || questionCount > MAX_QUESTION_COUNT) {
+    throw new Error(`${testCode} question count must be between ${minimum} and ${MAX_QUESTION_COUNT}.`);
+  }
+
+  return questionCount;
+}
+
+function parseTestSequence(search) {
+  const params = new URLSearchParams(search);
+  const chainParam = params.get("tests");
+  let sequence;
+
+  if (chainParam !== null) {
+    if (params.has("test") || params.has("n")) {
+      throw new Error("Use either tests or test/n query parameters, not both.");
+    }
+
+    sequence = chainParam.split(",").map((entry) => {
+      const match = /^([a-z]{4}):(\d+)$/i.exec(entry.trim());
+      if (!match) {
+        throw new Error(`Invalid test entry "${entry}". Use the format ACRONYM:question-count.`);
+      }
+
+      return {
+        code: match[1].toUpperCase(),
+        questionCount: parseQuestionCount(match[2], match[1].toUpperCase())
+      };
+    });
+  } else {
+    const code = (params.has("test") ? params.get("test") : "SGNN").toUpperCase();
+    const questionCountValue = params.has("n")
+      ? params.get("n")
+      : String(DEFAULT_QUESTION_COUNTS[code] ?? DEFAULT_QUESTION_COUNT);
+    sequence = [{
+      code,
+      questionCount: parseQuestionCount(questionCountValue, code)
+    }];
+  }
+
+  if (sequence.length === 0) {
+    throw new Error("At least one test must be provided.");
+  }
+
+  const catalogByCode = new Map(TEST_CATALOG.map((test) => [test.code, test]));
+  const unknownCodes = [...new Set(sequence.map(({ code }) => code).filter((code) => !catalogByCode.has(code)))];
+  if (unknownCodes.length > 0) {
+    throw new Error(`Unknown test acronym${unknownCodes.length > 1 ? "s" : ""}: ${unknownCodes.join(", ")}.`);
+  }
+
+  const unavailable = [...new Set(sequence
+    .map(({ code }) => code)
+    .filter((code) => !catalogByCode.get(code).implemented))];
+  if (unavailable.length > 0) {
+    const titles = unavailable.map((code) => `${code} (${catalogByCode.get(code).title})`);
+    throw new Error(`These tests are not implemented yet: ${titles.join(", ")}.`);
+  }
+
+  return sequence.map((entry) => ({
+    ...entry,
+    title: catalogByCode.get(entry.code).title
+  }));
 }
 
 function shuffle(items) {
@@ -55,13 +135,17 @@ function escapeCsv(value) {
 }
 
 class BaseEftTest {
-  constructor(app, questionCount) {
+  constructor(app, testConfig, testIndex, totalTests) {
     this.app = app;
-    this.questionCount = questionCount;
+    this.testConfig = testConfig;
+    this.questionCount = testConfig.questionCount;
+    this.testIndex = testIndex;
+    this.totalTests = totalTests;
     this.results = [];
   }
 
-  start() {
+  start(onComplete) {
+    this.onComplete = onComplete;
     this.showInstructions();
   }
 
@@ -94,20 +178,25 @@ class BaseEftTest {
   showResults() {
     throw new Error("Subclasses must implement showResults()");
   }
+
+  finish(result) {
+    this.onComplete(result);
+  }
 }
 
 class StopGoNonNumericTest extends BaseEftTest {
-  constructor(app, questionCount) {
-    super(app, questionCount);
+  constructor(app, testConfig, testIndex, totalTests) {
+    super(app, testConfig, testIndex, totalTests);
     this.trialIndex = 0;
-    this.trials = createRandomSequence(questionCount);
+    this.trials = createRandomSequence(this.questionCount);
     this.keyListener = null;
   }
 
   showInstructions() {
     this.app.innerHTML = `
       <section class="panel">
-        <h1>Stop-Go Non-Numeric Test</h1>
+        <div class="progress">Test ${this.testIndex} of ${this.totalTests} · ${this.testConfig.code}</div>
+        <h1>${this.testConfig.title}</h1>
         <p class="instructions">
           Press <span class="key">Enter</span> as quickly as possible when you see a cat,
           dog or mouse. Do not press any key when you see a monkey.
@@ -151,8 +240,9 @@ class StopGoNonNumericTest extends BaseEftTest {
 
     const animal = this.trials[this.trialIndex];
     this.app.innerHTML = `
-      <section class="panel" aria-label="Stop-Go trial ${this.trialIndex + 1}">
-        <div class="progress">Trial ${this.trialIndex + 1} of ${this.questionCount}</div>
+      <section class="panel" aria-label="${this.testConfig.code} trial ${this.trialIndex + 1}">
+        <div class="progress">Test ${this.testIndex} of ${this.totalTests} · ${this.testConfig.code}
+          — Trial ${this.trialIndex + 1} of ${this.questionCount}</div>
         <div class="animal" role="img" aria-label="${animal.name}">${animal.symbol}</div>
       </section>
     `;
@@ -214,15 +304,100 @@ class StopGoNonNumericTest extends BaseEftTest {
 
   showResults() {
     const correctCount = this.results.filter((row) => row.correct === "yes").length;
-    const goReactionTimes = this.results
-      .filter((row) => row.response === "enter")
+    const responseTimes = this.results
+      .filter((row) => row.reactionTimeMs !== null)
       .map((row) => row.reactionTimeMs);
-    const averageReactionTime = goReactionTimes.length
-      ? Math.round(goReactionTimes.reduce((sum, value) => sum + value, 0) / goReactionTimes.length)
+    const averageReactionTimeMs = responseTimes.length
+      ? Math.round(responseTimes.reduce((sum, value) => sum + value, 0) / responseTimes.length)
       : null;
 
-    const tableRows = this.results.map((row) => `
+    this.finish({
+      rows: this.results,
+      summary: {
+        correctCount,
+        trialCount: this.results.length,
+        averageReactionTimeMs
+      }
+    });
+  }
+}
+
+const TEST_IMPLEMENTATIONS = {
+  SGNN: StopGoNonNumericTest
+};
+
+class EftTestRunner {
+  constructor(app, sequence) {
+    this.app = app;
+    this.sequence = sequence;
+    this.currentTestIndex = 0;
+    this.completedTests = [];
+  }
+
+  start() {
+    this.runNextTest();
+  }
+
+  runNextTest() {
+    if (this.currentTestIndex >= this.sequence.length) {
+      this.showResults();
+      return;
+    }
+
+    const testConfig = this.sequence[this.currentTestIndex];
+    const TestImplementation = TEST_IMPLEMENTATIONS[testConfig.code];
+    const test = new TestImplementation(
+      this.app,
+      testConfig,
+      this.currentTestIndex + 1,
+      this.sequence.length
+    );
+
+    test.start((result) => {
+      this.completedTests.push({
+        ...testConfig,
+        result
+      });
+      this.currentTestIndex += 1;
+      this.runNextTest();
+    });
+  }
+
+  showResults() {
+    const csvHeaders = [
+      "testIndex",
+      "testCode",
+      "trial",
+      "stimulus",
+      "response",
+      "shouldRespond",
+      "correct",
+      "reactionTimeMs",
+      "outcome"
+    ];
+    const allRows = this.completedTests.flatMap((test, index) => test.result.rows.map((row) => ({
+      testIndex: index + 1,
+      testCode: test.code,
+      ...row
+    })));
+    const csv = [
+      csvHeaders.join(","),
+      ...allRows.map((row) => csvHeaders.map((header) => escapeCsv(row[header])).join(","))
+    ].join("\r\n");
+
+    const summaries = this.completedTests.map((test, index) => `
+      <h2>Test ${index + 1}: ${test.title} (${test.code})</h2>
+      <p><strong>${test.result.summary.correctCount}</strong> of
+        <strong>${test.result.summary.trialCount}</strong> correct;
+        average response time:
+        ${test.result.summary.averageReactionTimeMs === null
+          ? "No responses"
+          : `${test.result.summary.averageReactionTimeMs} ms`}</p>
+    `).join("");
+    const tableRows = allRows.map((row) => `
       <tr>
+        <td>${row.testIndex}</td>
+        <td>${row.testCode}</td>
         <td>${row.trial}</td>
         <td>${row.stimulus}</td>
         <td>${row.response}</td>
@@ -232,30 +407,15 @@ class StopGoNonNumericTest extends BaseEftTest {
       </tr>
     `).join("");
 
-    const headers = [
-      "trial",
-      "stimulus",
-      "response",
-      "shouldRespond",
-      "correct",
-      "reactionTimeMs",
-      "outcome"
-    ];
-    const csvLines = [
-      headers.join(","),
-      ...this.results.map((row) => headers.map((header) => escapeCsv(row[header])).join(","))
-    ];
-    const csv = csvLines.join("\r\n");
-
     this.app.innerHTML = `
       <section class="panel results-wrap">
-        <h1>Results</h1>
-        <p><strong>${correctCount}</strong> of <strong>${this.results.length}</strong> correct</p>
-        <p><strong>Average Enter response time:</strong>
-          ${averageReactionTime === null ? "No responses" : `${averageReactionTime} ms`}</p>
-        <table aria-label="Stop-Go results">
+        <h1>Test Run Results</h1>
+        ${summaries}
+        <table aria-label="Combined test run results">
           <thead>
             <tr>
+              <th>Test #</th>
+              <th>Test code</th>
               <th>Trial</th>
               <th>Stimulus</th>
               <th>Response</th>
@@ -276,7 +436,7 @@ class StopGoNonNumericTest extends BaseEftTest {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "stop-go-results.csv";
+      link.download = "executive-function-results.csv";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -286,5 +446,15 @@ class StopGoNonNumericTest extends BaseEftTest {
 }
 
 const app = document.getElementById("app");
-const test = new StopGoNonNumericTest(app, getQuestionCount());
-test.start();
+try {
+  const sequence = parseTestSequence(window.location.search);
+  new EftTestRunner(app, sequence).start();
+} catch (error) {
+  app.innerHTML = `
+    <section class="panel">
+      <h1>Test configuration error</h1>
+      <p class="instructions" id="configuration-error"></p>
+    </section>
+  `;
+  document.getElementById("configuration-error").textContent = error.message;
+}
