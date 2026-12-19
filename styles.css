@@ -97,6 +97,29 @@ button:focus-visible {
   font-weight: 700;
 }
 
+.stroop-word {
+  margin-bottom: 32px;
+  font-size: clamp(56px, 16vw, 112px);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.stroop-choices {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.stroop-choice {
+  flex: 1 1 0;
+  max-width: 220px;
+  min-width: 0;
+  min-height: 84px;
+  text-transform: capitalize;
+}
+
 .numeric-choices {
   display: flex;
   justify-content: center;

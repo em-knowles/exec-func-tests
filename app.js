@@ -7,18 +7,26 @@ const ANIMALS = [
   { name: "monkey", symbol: "🐵" }
 ];
 
+const STROOP_COLOURS = [
+  { name: "red", value: "#c62828" },
+  { name: "green", value: "#137333" },
+  { name: "blue", value: "#1967d2" },
+  { name: "orange", value: "#b54708" }
+];
 const TEST_TIMEOUT_MS = 3000;
 const INTER_TRIAL_INTERVAL_MS = 1000;
 const DEFAULT_QUESTION_COUNT = 20;
 const DEFAULT_QUESTION_COUNTS = {
   SGNN: 15,
+  NNST: 10,
   NMST: 10
 };
+const DEFAULT_TEST_CODES = ["SGNN", "NMST", "NNST"];
 const MAX_QUESTION_COUNT = 100;
 const TEST_CATALOG = [
   { code: "SGNN", title: "Stop-Go Non-Numeric Test", implemented: true },
   { code: "SGNM", title: "Stop-Go Numeric Test", implemented: false },
-  { code: "NNST", title: "Non-Numeric Stroop Test", implemented: false },
+  { code: "NNST", title: "Non-Numeric Stroop Test", implemented: true },
   { code: "NMST", title: "Numeric Stroop Test", implemented: true },
   { code: "NNBK", title: "Non-Numeric 2-Back Test", implemented: false },
   { code: "NMBK", title: "Numeric 2-Back Test", implemented: false },
@@ -34,12 +42,13 @@ function parseQuestionCount(value, testCode) {
   }
 
   const questionCount = Number(value);
-  const minimum = testCode === "SGNN" ? 4 : testCode === "NMST" ? 2 : 1;
+  const balancedTests = ["NNST", "NMST"];
+  const minimum = testCode === "SGNN" ? 4 : balancedTests.includes(testCode) ? 2 : 1;
   if (questionCount < minimum || questionCount > MAX_QUESTION_COUNT) {
     throw new Error(`${testCode} question count must be between ${minimum} and ${MAX_QUESTION_COUNT}.`);
   }
-  if (testCode === "NMST" && questionCount % 2 !== 0) {
-    throw new Error("NMST question count must be even so both task conditions are balanced.");
+  if (balancedTests.includes(testCode) && questionCount % 2 !== 0) {
+    throw new Error(`${testCode} question count must be even so both task conditions are balanced.`);
   }
 
   return questionCount;
@@ -66,6 +75,11 @@ function parseTestSequence(search) {
         questionCount: parseQuestionCount(match[2], match[1].toUpperCase())
       };
     });
+  } else if (!params.has("test") && !params.has("n")) {
+    sequence = DEFAULT_TEST_CODES.map((code) => ({
+      code,
+      questionCount: DEFAULT_QUESTION_COUNTS[code]
+    }));
   } else {
     const code = (params.has("test") ? params.get("test") : "SGNN").toUpperCase();
     const questionCountValue = params.has("n")
@@ -162,6 +176,30 @@ function createNumericStroopTrials(questionCount) {
       condition,
       choices,
       correctAnswer: correctChoice.value
+    };
+  });
+}
+
+function createNonNumericStroopTrials(questionCount) {
+  const conditions = shuffle([
+    ...Array(questionCount / 2).fill("word_colour"),
+    ...Array(questionCount / 2).fill("text_colour")
+  ]);
+
+  return conditions.map((condition) => {
+    const wordColour = STROOP_COLOURS[Math.floor(Math.random() * STROOP_COLOURS.length)];
+    const textColourOptions = STROOP_COLOURS.filter((colour) =>
+      colour.name !== wordColour.name &&
+      !(wordColour.name === "red" && colour.name === "orange") &&
+      !(wordColour.name === "orange" && colour.name === "red"));
+    const textColour = textColourOptions[Math.floor(Math.random() * textColourOptions.length)];
+
+    return {
+      condition,
+      wordColour,
+      textColour,
+      choices: shuffle([wordColour.name, textColour.name]),
+      correctAnswer: condition === "word_colour" ? wordColour.name : textColour.name
     };
   });
 }
@@ -450,8 +488,104 @@ class NumericStroopTest extends BaseEftTest {
   }
 }
 
+class NonNumericStroopTest extends BaseEftTest {
+  constructor(app, testConfig, testIndex, totalTests) {
+    super(app, testConfig, testIndex, totalTests);
+    this.trialIndex = 0;
+    this.trials = createNonNumericStroopTrials(this.questionCount);
+  }
+
+  showInstructions() {
+    this.showInstructionScreen(`
+      Each trial shows a colour word printed in a different colour. On some trials,
+      select the colour named by the word. On the others, select the colour of the text.
+      The two question types are evenly balanced.
+    `);
+  }
+
+  beginTrials() {
+    this.trialIndex = 0;
+    this.results = [];
+    this.showNextTrial();
+  }
+
+  showNextTrial() {
+    if (this.trialIndex >= this.trials.length) {
+      this.showResults();
+      return;
+    }
+
+    const trial = this.trials[this.trialIndex];
+    const prompt = trial.condition === "word_colour"
+      ? "Select the colour named by the word"
+      : "Select the colour of the text";
+
+    this.app.innerHTML = `
+      <section class="panel" aria-label="Trial ${this.trialIndex + 1}">
+        <p class="stroop-prompt">${prompt}</p>
+        <div class="stroop-word" style="color: ${trial.textColour.value}">${trial.wordColour.name}</div>
+        <div class="stroop-choices">
+          ${trial.choices.map((choice) => `
+            <button class="stroop-choice" type="button" aria-label="Select ${choice}">
+              ${choice}
+            </button>
+          `).join("")}
+        </div>
+      </section>
+    `;
+
+    this.currentTrial = {
+      ...trial,
+      shownAt: performance.now(),
+      finished: false
+    };
+
+    this.app.querySelectorAll(".stroop-choice").forEach((button, index) => {
+      button.addEventListener("click", () => {
+        this.finishTrial(trial.choices[index], performance.now());
+      });
+    });
+  }
+
+  finishTrial(response, respondedAt) {
+    if (!this.currentTrial || this.currentTrial.finished) return;
+    this.currentTrial.finished = true;
+    const correct = response === this.currentTrial.correctAnswer;
+
+    this.results.push({
+      trial: this.trialIndex + 1,
+      stimulus: this.currentTrial.condition,
+      response,
+      shouldRespond: "",
+      correct: correct ? "yes" : "no",
+      reactionTimeMs: Math.round(respondedAt - this.currentTrial.shownAt),
+      outcome: correct ? "correct" : "incorrect"
+    });
+
+    this.trialIndex += 1;
+    this.showNextTrial();
+  }
+
+  showResults() {
+    const correctCount = this.results.filter((row) => row.correct === "yes").length;
+    const averageReactionTimeMs = this.results.length
+      ? Math.round(this.results.reduce((sum, row) => sum + row.reactionTimeMs, 0) / this.results.length)
+      : null;
+
+    this.finish({
+      rows: this.results,
+      summary: {
+        correctCount,
+        trialCount: this.results.length,
+        averageReactionTimeMs
+      }
+    });
+  }
+}
+
 const TEST_IMPLEMENTATIONS = {
   SGNN: StopGoNonNumericTest,
+  NNST: NonNumericStroopTest,
   NMST: NumericStroopTest
 };
 
