@@ -1,7 +1,7 @@
 # Summary
 Create a website that can run executive function tests and record the results for later data analysis.
 Executive function tests will be defined with parameters to modify conditions within a test. A description of various executive function tests will follow this summary.
-The website will be html with javascript to execute the tests and record the results. The website will be usable via github.io. upon pushing of the main branch to github.
+The website will be html with javascript to execute the tests and record the results. The website will be hosted at https://em-knowles.github.io/exec-func-tests/ using GitHub Pages. A GitHub Actions workflow will deploy the static site files whenever the main branch is updated. The repository's Pages source must be set to GitHub Actions under Settings > Pages.
 The current repo will be used.
 Please as you are working add documentation that will allow future agents to build on this work with minimal human guidance. 
 

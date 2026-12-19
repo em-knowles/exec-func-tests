@@ -2,6 +2,22 @@
 
 A static, browser-based prototype for executive function testing. It currently includes the stop-go non-numeric test described in `instructions/initial-instructions.md`.
 
+## GitHub Pages deployment
+
+The published site is intended to be available at:
+
+`https://em-knowles.github.io/exec-func-tests/`
+
+The `Deploy GitHub Pages` workflow publishes `index.html`, `app.js` and `styles.css` whenever changes are pushed to `main`. It can also be started manually from the repository's **Actions** tab.
+
+One-time repository setup is required before the first deployment:
+
+1. Open **Settings → Pages** in the GitHub repository.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Push to `main`, or run **Deploy GitHub Pages** from the **Actions** tab.
+
+The site URL is available from the workflow run's deployment environment after it completes. GitHub may take a few minutes to publish a first deployment.
+
 ## Run locally
 
 Open `index.html` directly in a browser, or serve the repository from a local static server:
