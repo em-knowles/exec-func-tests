@@ -1,0 +1,125 @@
+:root {
+  color-scheme: light;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #f4f7fb;
+  color: #172033;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+#app {
+  width: min(720px, calc(100vw - 32px));
+  min-height: 520px;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: white;
+  border: 1px solid #dbe3ef;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(27, 45, 76, 0.10);
+  text-align: center;
+}
+
+h1,
+h2 {
+  margin-top: 0;
+}
+
+.panel {
+  width: 100%;
+}
+
+.instructions {
+  max-width: 520px;
+  margin: 0 auto 28px;
+  line-height: 1.6;
+}
+
+.key {
+  display: inline-block;
+  min-width: 92px;
+  padding: 10px 14px;
+  border: 2px solid #172033;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 700;
+}
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 18px;
+  background: #1769aa;
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover,
+button:focus-visible {
+  background: #0e548f;
+}
+
+.countdown {
+  font-size: clamp(96px, 20vw, 180px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.progress {
+  margin-bottom: 24px;
+  color: #59667d;
+  font-weight: 700;
+}
+
+.animal {
+  height: 300px;
+  display: grid;
+  place-items: center;
+  font-size: clamp(160px, 35vw, 260px);
+  line-height: 1;
+  user-select: none;
+}
+
+.results-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0;
+  font-size: 14px;
+}
+
+th,
+td {
+  border: 1px solid #dbe3ef;
+  padding: 8px;
+}
+
+th {
+  background: #edf3fa;
+}
+
+.csv-block {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  border: 1px solid #b7c4d6;
+  border-radius: 8px;
+  padding: 12px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+}
