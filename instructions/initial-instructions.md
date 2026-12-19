@@ -3,6 +3,7 @@ Create a website that can run executive function tests and record the results fo
 Executive function tests will be defined with parameters to modify conditions within a test. A description of various executive function tests will follow this summary.
 The website will be html with javascript to execute the tests and record the results. The website will be usable via github.io. upon pushing of the main branch to github.
 The current repo will be used.
+Please as you are working add documentation that will allow future agents to build on this work with minimal human guidance. 
 
 ## Overview of executive function tests (EFT)
 EFTs present information on the screen and simultaneously start a timer. Some tests are passed when the user does not respond; some tests are passed when the user responds with a specific answer (which could be from multiple choice or freeform text entry).
