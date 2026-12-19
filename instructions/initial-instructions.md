@@ -1,25 +1,108 @@
-## Summary
+# Summary
 Create a website that can run executive function tests and record the results for later data analysis.
-Executive function tests will be defined with parameters to modify conditions within a test. a description of various executive function tests will follow this summary.
-The website will be html with javascript to execute the tests and rescord the results. The website will be usable via github.io. upon pushing of the main branch to github.
+Executive function tests will be defined with parameters to modify conditions within a test. A description of various executive function tests will follow this summary.
+The website will be html with javascript to execute the tests and record the results. The website will be usable via github.io. upon pushing of the main branch to github.
+The current repo will be used.
 
-### Overview of executive function tests (EFT)
+## Overview of executive function tests (EFT)
 EFTs present information on the screen and simultaneously start a timer. Some tests are passed when the user does not respond; some tests are passed when the user responds with a specific answer (which could be from multiple choice or freeform text entry).
 
-Becasue some tests are passed when the user does not respond, time outs are also an important part of the testing framework
-we will want to store information about parsing time (time from the question appearing to the first key stroke), and if more than one key stoke is required we will want to know the total time to answer fromt eh question appearing to the final key stroke. 
+Because some tests are passed when the user does not respond, time outs are also an important part of the testing framework.
+We will want to store information about parsing time (time from the question appearing to the first key stroke), and if more than one key stroke is required we will want to know the total time to answer fromt the question appearing to the final key stroke. 
 
-Each test should begin with an instruction screen, the user will need to press return if they understand and then there will be a countdown to the first question, and the test will consist of n questions where n is a parameter to be provided. 
+Each test should begin with an instruction screen, the user will need to press return if they understand and then there will be a countdown to the first question, and the test will consist of n questions where n is a query search parameter to be provided. 
 
 
 ### Storing the results of a test
-For now, this is not a problem I want to solve. For the first iteration of this project, all that matters is proof of concept of the UX elements.
+For now, storing the test results is not a problem I want to solve. For the first iteration of this project, all that matters is proof of concept of the UX elements.
 
 ### Expected outcome of this first stage of work
 A single working type of EFT which can be iterated on before working on further tests. This test will be the stop-go non numeric test.
-The specific non numeric should be made of a shared base EFT framework, along with specific subclass elements that will make the modifications required for this specific test.
+The specific non numeric test should be made of a shared base EFT framework, along with specific subclass elements that will make the modifications required for this specific test.
+
+For now, the output of the test should be returned as a results page which includes the test results as a section of csv data along with an export button that saves the results data as a downloadable file.
+
 
 ## A list of the various types of EFT
+### Stop-Go Non-Numeric Test
+A stop-go non numeric test will show a selection of images, for example cat, dog, mouse, monkey, the participant will be asked to press enter/return key as quickly as possible if the animal is not a monkey but should press nothing if they see a monkey. There will need to be a timer from the moment the image appears to the moment a key is pressed, the images should appear at random and there should be n images in the test. The image will change immediately if a key is pressed and will time out for a non key press after 20 seconds. There should be at least max(n/10+1,1) but not more than n/2 monkey images within the n images.
+
+### Stop-Go Numeric Test
+A stop-go numeric test will show a selection of calculations, these will be one step calculations of the style 5+9=14, 21/3=7, 4x9=27, 13-6=7, the calculations will only involve integer values. If the calculation shows the correct answer, then the participant should press enter/return as quickly as possible, if the sum is incorrect, the particpant should press nothing.There will be a timer from the moment the image appears to the moment a key is pressed, the calculations should appear at random and there whould be 15 images in the test. The image will change immediately if a key is pressed and will time out for a non key press after 20 seconds. There should be at least two but not more than seven incorrect calculations in the set of questions.  
+
 
 ### Non-numeric Stroop Test
-A non numeric stroop test will show a word which describes a colour, however the colour of the font will never match the word. The participant will be asked to state the 
+A non numeric stroop test will show a word which describes a colour, however the colour of the font will never match the word. The participant will be asked to state colour the word says for 5 questions and the colour of the text for 5 questions, the two types of question will be randomly apprearing and the screen will feature 2 buttons, one with the word of the colour and the other with the colour of the text. The timer will run from the moment the word appears on the screen to the moment a seleciton is made. A record will be kept of the correct and incorrect responses and the time taken to answer.  
+
+### Numeric Stroop Test
+The numeric stroop test will show three different integers with no more than two digits. The three integers will be of noticibly different font size, this should not align with the numerical size of the number. The participant will be asked to state which number is nummerically largest for 5 questions and which is physically largest for 5 questions. Again these questions will be randomly mixed. The timer will run from the moment the word appears on the screen to the moment a selection is made. A record will be kept of the correct and incorrect responses and the time taken to answer.
+
+### Non-numeric 2-back test for Working memory 
+The non-numeric 2-back test will display a sequence of uppercase letters, one at a time, in the centre of the screen. Each letter will appear for 500 milliseconds, followed by a blank screen for 2,500 milliseconds before the next letter appears. Participants must remember the sequence and press the spacebar whenever the current letter matches the letter displayed exactly two positions earlier. No response is required if the letters do not match. The first two letters will not require a response. The test will have 20 assessment trials, with matching letters appearing approximately 30% of the time. The timer will record the time between the appearance of each letter and the participant's response. A record will be kept of correct matches, missed matches, incorrect responses, correct non-responses and reaction times.
+
+### Numeric 2-back test for Working Memory 
+The numeric 2-back test will display a sequence of simple arithmetic calculations, involving addition and subtraction, one at a time in the centre of the screen. Each calculation will involve integers and produce a positive whole-number answer. The participant must mentally calculate the answer and identify whether it matches the answer to the calculation presented two positions earlier. If the answers match, the participant should press the spacebar. If they do not match, no response is required.
+Each calculation will appear for 500 milliseconds, followed by a blank screen for 2,500 milliseconds before the next calculation appears. The first two calculations will not require a response.
+The test will consist 20 assessment trials, with matching answers occurring approximately 30% of the time. Calculations will be randomly presented, ensuring that answers are not predictable.The timer will record the time between the appearance of each calculation and the participant's response. A record will be kept of correct matches, missed matches, incorrect responses, correct non-responses and reaction times.
+Important: Participants must compare the answers to the calculations, not the calculations themselves. For example, if the first calculation is 3 + 2 and the third calculation is 2 + 3, the participant should identify a match because both answers equal 5, so do not use reversals of digits in this way.
+
+### Non-numeric Switching test 
+The number–letter switching test will display combinations of a single uppercase letter and a single-digit number, such as A4, B7 or E3, one at a time in the centre of the screen. Participants will be asked either to identify whether the letter is a vowel or consonant or whether the number is odd or even. The required classification rule will be displayed above each combination, with two corresponding answer buttons beneath it.
+The test will consist of 20 assessment trials, with approximately half requiring participants to switch between classification rules and half requiring them to repeat the previous rule. The order will be randomised, and both classification rules will appear approximately equally often.
+Each combination will remain visible until a response is selected or 3,000 milliseconds have elapsed. The timer will record the time between the appearance of the combination and the participant's response. A record will be kept of correct and incorrect answers, missed responses and reaction times.
+The software must distinguish between trials where the classification rule changes and those where it remains the same. Average reaction times and accuracy will be calculated separately for each type of trial, allowing the additional time required to switch between rules, known as switch cost, to be measured.
+
+### Arithmetic Strategy Selection Test for Cognitive Flexibility (Switching)
+The arithmetic strategy selection test will display a sequence of 20 mathematical calculations, one at a time in the centre of the screen. Each calculation will involve addition, subtraction, multiplication or division, using numbers appropriate for Year 7 and Year 8 students.
+For each calculation, the participant will be presented with three possible methods for solving the problem and asked to select the most efficient mathematical strategy. The participant will not be required to calculate the final answer, only to identify the most appropriate method.
+For example, when presented with 99 + 48, the participant might be offered three choices:
+Option A: Use column addition.
+Option B: Calculate 100 + 48, then subtract 1.
+Option C: Count upwards from 99 in individual steps.
+The preferred answer would be Option B, as compensation provides a particularly efficient way of completing this calculation mentally.
+Other questions will involve different mathematical strategies, including partitioning, compensation, doubling and halving, repeated addition, multiplication and standard written methods.
+The calculations will be randomly presented, ensuring that the most appropriate strategy changes regularly between questions. The same strategy should not be the preferred answer for more than two consecutive questions. The order of the three answer options will also be randomised to prevent participants from identifying patterns.
+The test will consist of 20 assessment trials, with the strategies distributed as evenly as possible across the questions.
+Each calculation and its three possible strategies will remain visible until the participant selects an answer or 10 seconds have elapsed. Once a selection has been made, the next question will appear automatically.
+The timer will run from the moment the calculation and possible strategies appear until the participant makes a selection.
+A record will be kept of:Correct strategy selections,Incorrect strategy selections, Questions where no response was given, Reaction time for each question, The mathematical strategy selected.
+Whether the preferred strategy differs from that required in the previous question.
+The software should distinguish between questions where the preferred strategy changes and those where it remains the same. Average response times and accuracy will be compared across these two conditions to investigate whether students experience additional difficulty when required to change mathematical strategies.
+Important: Every question must have one clearly preferred strategy based on predefined criteria. Questions where two or more methods are similarly efficient should be avoided, as these could make scoring ambiguous.
+
+### Non-numeric Planning Test
+The colour tile planning test will display a grid of coloured tiles alongside a target arrangement that the participant must reproduce.
+The test will use a 3 × 3 grid containing eight coloured tiles and one empty space. Each tile will have a distinct colour, allowing participants to identify its position without using numbers. The target arrangement will be displayed alongside the interactive grid and remain visible throughout each problem.
+
+Participants must rearrange the coloured tiles to match the target arrangement by moving one tile at a time into the empty space. Tiles can only be moved horizontally or vertically into an immediately adjacent empty space. Diagonal movements are not permitted, and participants cannot move more than one tile at a time. 
+Participants will select a tile by clicking or tapping it. If the tile is adjacent to the empty space, it will automatically move into that position. If the move is invalid, nothing will happen.
+The test will consist of 5 planning problems of increasing difficulty, with each problem requiring a greater minimum number of moves to complete. Suggested minimum move counts are 3, 5, 7, 9 and 11 moves.
+Each problem will be generated by working backwards from the target arrangement using a predetermined number of valid moves. However, the software must verify the actual minimum number of moves required, as reversing moves does not guarantee that the shortest possible solution contains that number of moves.
+Participants will be encouraged to plan their sequence of moves before starting. Each problem will remain on the screen until the participant successfully replicates the target arrangement or a maximum of 90 seconds has elapsed.
+The timer will begin when the starting grid and target arrangement appear. The software will record the time taken before the participant makes their first move, as well as the total time required to complete the problem.
+A record will be kept of:
+Initial planning time: The time between the appearance of the problem and the participant's first move.
+Total completion time: The time taken to complete the problem, or the time elapsed when the trial ends.
+Number of moves: The total number of valid tile movements made.
+Minimum possible moves: The shortest number of moves required to reach the target arrangement.
+Additional moves: The difference between the participant's actual moves and the minimum possible moves.
+Backtracking: The number of occasions where a participant immediately reverses their previous move.
+Successful completion: Whether the participant achieves the target arrangement within the permitted time.
+At the end of each problem, the next problem will appear automatically. Participants should not receive feedback about their planning efficiency during the assessment.
+The software should automatically record the results for each problem and calculate the participant's overall performance, including average initial planning time, total additional moves, total backtracking and the number of successfully completed problems.
+Important: Every starting arrangement must be solvable, and the software must calculate or verify the minimum number of moves required. This is necessary to make meaningful comparisons between participants.
+The target arrangement should remain unchanged during each problem, and participants must not be able to move tiles directly into their target positions unless the movement follows the permitted rules.
+Additional design requirements
+Use colours that are visually distinguishable, including for participants with common colour-vision differences. Add simple symbols to the tiles as an accessibility measure.
+Randomise starting arrangements while preserving the intended difficulty levels.
+Ensure that the same problem difficulty is used for all participants.
+Do not allow participants to reset or restart individual assessment problems.
+Record each valid move and its timestamp.
+
+### Numeric planning task 
+Participants would be presented with a starting number, a target number and a selection of permitted operations. They would then be required to determine an appropriate sequence of steps that transforms the starting number into the target, they can use any number of the permitted operations any number of times. 
+For example start with 5 and reach 34 using some or all of these operations: +2, +3, x4
+The test will consist of 5 planning problems of increasing difficulty, with each problem requiring a greater minimum number of calculations to complete. Suggested minimum calculation counts are 2, 3, 5, 6 and 8 moves.
+The starting number will remain constant for the trials and subtraction will also be allowed, however there should be no division for this task. 
+Ensure that the same problem difficulty is used for all participants.
+The software should automatically record the results for each problem and calculate the participant's overall performance, including average initial planning time, total additional moves, total backtracking and the number of successfully completed problems.
